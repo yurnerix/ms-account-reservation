@@ -1,0 +1,23 @@
+replicaCount: 1
+
+image:
+  repository: ms-account-reservation
+  tag: upg-11
+  pullPolicy: IfNotPresent
+
+database:
+  host: postgres
+  port: 5432
+  name: account_reservation
+  user: account_app
+  existingSecret: account-reservation-db
+  passwordKey: password
+
+kafka:
+  bootstrapServers: kafka:9092
+
+redis:
+  host: redis
+  port: 6379
+
+currencyHealthEnabled: false

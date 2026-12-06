@@ -458,3 +458,69 @@ Kafka-интеграционные тесты:
 
 Ограничение heap предназначено для локального запуска
 на машине с небольшим объёмом памяти.
+
+## UPG-11. Запуск приложения в Docker Compose и Helm chart
+
+### Локальный запуск
+
+Docker Compose запускает приложение, PostgreSQL, Kafka и Redis в отдельных
+контейнерах. Для сборки нужны JDK 21 и работающий Docker. Команды ниже
+выполняются в PowerShell из корня репозитория.
+
+1. Собрать исполняемый Spring Boot JAR и Docker-образ:
+
+   ```powershell
+   .\mvnw.cmd -pl ms-account-reservation-app -am clean package -DskipTests
+   docker build -t ms-account-reservation:upg-11 .
+   ```
+
+2. Задать пароль локальной БД и запустить сервисы:
+
+   ```powershell
+   $env:LOCAL_DB_PASSWORD = Read-Host "Пароль локальной БД Compose"
+   docker compose config --quiet
+   docker compose up -d
+   docker compose ps -a
+   ```
+
+   Для существующего тома PostgreSQL нужно использовать пароль, заданный
+   при его первой инициализации. Сервис `kafka-init` подготавливает права
+   на каталог данных Kafka. Статус `Exited (0)` для него означает успех.
+   Сам брокер запускается без root.
+
+3. После старта Spring Boot проверить состояние приложения и клиентскую ручку:
+
+   ```powershell
+   (Invoke-RestMethod "http://localhost:18081/actuator/health").status
+   $response = Invoke-WebRequest -UseBasicParsing -Uri "http://localhost:18080/api/v1/clients?page=0&size=2"
+   $response.StatusCode
+   [System.Text.Encoding]::UTF8.GetString($response.RawContentStream.ToArray())
+   ```
+
+   Ожидаемый результат: `UP`, HTTP `200` и JSON с полями `content` и `pageable`.
+   Для пустой базы `content` может быть пустым. Если приложение ещё не отвечает,
+   его лог доступен по команде `docker compose logs --tail 80 app`.
+
+4. Остановить локальный стенд с сохранением данных:
+
+   ```powershell
+   docker compose down
+   ```
+
+### Helm chart
+
+Chart находится в `helm/ms-account-reservation`. Он описывает Deployment
+приложения и Service типа ClusterIP. Образ и адреса зависимостей задаются
+в `values.yaml`; пароль PostgreSQL передаётся через ссылку на Kubernetes Secret.
+
+Проверка без Kubernetes-кластера:
+
+```powershell
+helm lint .\helm\ms-account-reservation
+helm template reservation .\helm\ms-account-reservation
+```
+
+`helm template` выводит манифесты, но не устанавливает их. Для развёртывания
+образ должен быть доступен узлам кластера, PostgreSQL, Kafka и Redis —
+доступны из Pod, а Secret `account-reservation-db` с ключом `password` —
+создан в namespace приложения.

@@ -1,0 +1,6 @@
+apiVersion: v2
+name: ms-account-reservation
+description: Spring Boot API для работы с клиентами и счетами
+type: application
+version: 0.1.0
+appVersion: "1.0.1-SNAPSHOT"
