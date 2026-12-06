@@ -1,0 +1,4 @@
+**
+!ms-account-reservation-app/
+!ms-account-reservation-app/target/
+!ms-account-reservation-app/target/*.jar
